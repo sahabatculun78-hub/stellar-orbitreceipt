@@ -11,9 +11,7 @@ import base64
 import json
 import sys
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
+import requests
 
 sys.path.insert(0, "src")
 from orbitreceipt import BudgetGuard, Receipt, split_exact, stroops_to_xlm, xlm_to_stroops
@@ -26,11 +24,12 @@ STATE_FILE = "demo_state.json"
 
 
 def friendbot(public_key: str) -> None:
-    req = urllib.request.Request(
-        f"https://friendbot.stellar.org?addr={public_key}",
-        headers={"User-Agent": "OrbitReceipt/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        assert r.status == 200, r.status
+    # requests (a stellar-sdk dependency) honours proxy env vars; urllib does
+    # not in some sandboxes, which made every POST hang while GETs worked.
+    r = requests.get("https://friendbot.stellar.org",
+                     params={"addr": public_key}, timeout=60,
+                     headers={"User-Agent": "OrbitReceipt/1.0"})
+    assert r.status_code == 200, r.status_code
 
 
 def fetch_tx(server: Server, tx_hash: str):
@@ -47,11 +46,17 @@ def submit_or_recover(server: Server, envelope) -> dict:
     try:
         # Direct POST with a bounded timeout: the SDK client retries a hung
         # submit for minutes, which is exactly the ambiguity we must avoid.
-        data = urllib.parse.urlencode({"tx": envelope.to_xdr()}).encode()
-        req = urllib.request.Request(f"{HORIZON}/transactions", data=data,
-                                     headers={"User-Agent": "OrbitReceipt/1.0"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.loads(r.read())
+        r = requests.post(f"{HORIZON}/transactions",
+                          data={"tx": envelope.to_xdr()}, timeout=30,
+                          headers={"User-Agent": "OrbitReceipt/1.0"})
+        if r.status_code >= 400:
+            # Definitive Horizon rejection (not ambiguity): surface it, and
+            # still confirm by hash below that nothing landed.
+            raise RuntimeError(f"Horizon rejected tx {tx_hash}: "
+                               f"{r.status_code} {r.text[:300]}")
+        return r.json()
+    except RuntimeError:
+        raise
     except Exception as exc:  # timeout / connection reset: tx may have landed
         print(f"submit raised {type(exc).__name__}; polling Horizon for {tx_hash}")
         for _ in range(30):
@@ -98,6 +103,8 @@ def main() -> None:
              "network": "stellar-testnet"}
     with open(STATE_FILE, "w") as f:
         json.dump(state, f, indent=2)
+    with open("receipt.json", "w") as f:
+        f.write(receipt.to_json() + "\n")
     print(f"pre-submit state written to {STATE_FILE}: tx {state['tx_hash']}")
 
     resp = submit_or_recover(server, envelope)
@@ -120,6 +127,8 @@ def main() -> None:
     assert payments == expected, (payments, expected)
     assert sum(a for _, a in payments) == total
     print("VERIFIED: memo hash + all 3 payment amounts match receipt exactly")
+    print(f"https://stellar.expert/explorer/testnet/tx/{resp['hash']}")
+    print("Re-verify independently: .venv/bin/python verify_receipt.py --state demo_state.json")
 
 
 if __name__ == "__main__":
