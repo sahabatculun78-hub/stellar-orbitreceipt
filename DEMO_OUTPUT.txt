@@ -1,0 +1,24 @@
+funded 4 testnet accounts via Friendbot
+pre-submit state written to demo_state.json: tx f90928c632fee34f30f83501735167ec37e50cd99f35e1853e532e037624162d
+{
+  "tx_hash": "f90928c632fee34f30f83501735167ec37e50cd99f35e1853e532e037624162d",
+  "total_xlm": "10.0000001",
+  "parts_xlm": [
+    "3.3333334",
+    "3.3333334",
+    "3.3333333"
+  ],
+  "receipt_memo_hash": "1d1794f3cbaf6edb60405a2b75b25b3f1120d6212c6035dc0a0e5d7accd8692c",
+  "payer": "GDLRRLDH44XANR4Y5KA2H6AI4DZCDB42JKJY5TL5SISGXYJYX335S7YS",
+  "payees": [
+    "GAWRNUSEDJ5WG3AGJ7BE5RLCOPT6X53UQZIRPWKHIU3PCIHLO5TYKVMY",
+    "GCKFG6JCTBPZGOOGOSHRAOMFRAYMPKBYRQIDV7WETVMOR2MLLKOMZLAD",
+    "GCA3OQM2RJ5R6FZUADKQH7HG3D5I2FIWX3R3TYYEW2INLBAQRA5MVGYT"
+  ],
+  "network": "stellar-testnet",
+  "ledger": 6333428,
+  "successful": true
+}
+VERIFIED: memo hash + all 3 payment amounts match receipt exactly
+https://stellar.expert/explorer/testnet/tx/f90928c632fee34f30f83501735167ec37e50cd99f35e1853e532e037624162d
+Re-verify independently: .venv/bin/python verify_receipt.py --state demo_state.json
